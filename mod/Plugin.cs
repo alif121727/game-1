@@ -119,9 +119,9 @@ namespace MagicraftModMenu
             catch { return true; }
         }
 
-        private static bool NoSpendPrefix(int value)
+        private static bool NoSpendPrefix(int __0)
         {
-            return !(InfiniteResources && value < 0);
+            return !(InfiniteResources && __0 < 0);
         }
 
         private static bool InfiniteManaGetter(Wand __instance, ref float __result)
