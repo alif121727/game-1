@@ -1,6 +1,6 @@
 # Magicraft Mod Menu (BepInEx 5)
 
-Mod menu untuk **Magicraft v1.2.36** (Unity + Mono). Tombol **F1** membuka/menutup menu.
+Mod menu untuk **Magicraft v1.2.36** (Unity + Mono). Tombol **F2** membuka/menutup menu.
 
 > **Penting (redistribusi):** repo ini **tidak** berisi file game. Jangan commit
 > `Magicraft_Data/`, `BepInEx/`, atau DLL game apa pun. Build dilakukan lokal
@@ -69,7 +69,7 @@ copy .\mod\bin\Release\netstandard2.1\MagicraftModMenu.dll "D:\...\Magicraft\Bep
 ```
 
 ## Uji fitur
-1. Masuk ke run (in-game), tekan **F1**.
+1. Masuk ke run (in-game), tekan **F2**.
 2. Aktifkan satu per satu; cek `BepInEx\LogOutput.log` untuk baris `[ModMenu] patched ...`.
 3. Bila sebuah fitur tidak berefek, log akan menampilkan `[ModMenu] target not found: ...`
    (berarti nama method beda di v1.2.36 — kirim log-nya).

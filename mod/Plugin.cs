@@ -40,14 +40,14 @@ namespace MagicraftModMenu
             Instance = this;
             Log = Logger;
             PatchAll(new Harmony("alif.magicraft.modmenu"));
-            Log.LogInfo("Magicraft Mod Menu v1.0.0 loaded. Press F1 to toggle the menu.");
+            Log.LogInfo("Magicraft Mod Menu v1.0.0 loaded. Press F2 to toggle the menu.");
         }
 
         private void Update()
         {
             try
             {
-                if (Input.GetKeyDown(KeyCode.F1)) TryToggle();
+                if (Input.GetKeyDown(KeyCode.F2)) TryToggle();
             }
             catch
             {
@@ -390,7 +390,7 @@ namespace MagicraftModMenu
         private void OnGUI()
         {
             Event e = Event.current;
-            if (e != null && e.type == EventType.KeyDown && e.keyCode == KeyCode.F1)
+            if (e != null && e.type == EventType.KeyDown && e.keyCode == KeyCode.F2)
             {
                 TryToggle();
                 e.Use();
@@ -398,7 +398,7 @@ namespace MagicraftModMenu
 
             if (!_show) return;
             EnsureStyles();
-            _win = GUI.Window(0x4D43, _win, DrawWindow, "Magicraft Mod Menu  (F1)", _winStyle);
+            _win = GUI.Window(0x4D43, _win, DrawWindow, "Magicraft Mod Menu  (F2)", _winStyle);
         }
 
         private void EnsureStyles()
@@ -449,7 +449,7 @@ namespace MagicraftModMenu
             GUILayout.Space(6f);
             GUILayout.Label(StatusText(), _lblStyle);
             GUILayout.Space(4f);
-            if (GUILayout.Button("Close (F1)", _btnStyle)) _show = false;
+            if (GUILayout.Button("Close (F2)", _btnStyle)) _show = false;
 
             GUI.DragWindow(new Rect(0f, 0f, 10000f, 22f));
         }
