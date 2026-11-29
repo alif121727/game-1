@@ -22,4 +22,4 @@ $plugins = Join-Path $GameDir "BepInEx\Plugins"
 New-Item -ItemType Directory -Force $plugins | Out-Null
 Copy-Item $dll $plugins -Force
 Write-Host "Installed: $plugins\MagicraftModMenu.dll"
-Write-Host "Start the game and press F1."
+Write-Host "Start the game and press F2."
