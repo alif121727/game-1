@@ -1,0 +1,15 @@
+# Build output
+mod/bin/
+mod/obj/
+
+# Local game files (never commit the game)
+Magicraft_Data/
+Magicraft.exe
+UnityPlayer.dll
+BepInEx/
+MonoBleedingEdge/
+
+# OS
+.DS_Store
+Thumbs.db
+*.user
