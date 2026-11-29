@@ -1,14 +1,15 @@
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
+using System.Text.RegularExpressions;
 
 namespace ApiCheck;
 
-// Reads Assembly-CSharp.dll locally (nothing is uploaded) and checks that every
-// type/member the mod menu patches still exists in this game build.
+// Reads Assembly-CSharp.dll locally (nothing is uploaded) and reports the real
+// v1.2.36 API names so the mod can be adapted to this exact build.
 internal static class Program
 {
     private static MetadataReader _r = null!;
-    private static readonly Dictionary<string, TypeDefinitionHandle> Types = new();
+    private static readonly Dictionary<string, List<TypeDefinitionHandle>> BySimple = new();
     private static int _fails;
 
     private static int Main(string[] args)
@@ -35,11 +36,11 @@ internal static class Program
         }
 
         _r = pe.GetMetadataReader();
-        IndexTypes();
+        Index();
 
         Console.WriteLine("Assembly : " + Path.GetFileName(path));
         Console.WriteLine("Version  : " + _r.GetAssemblyDefinition().Version);
-        Console.WriteLine("Types    : " + Types.Count);
+        Console.WriteLine("Types    : " + BySimple.Count);
         Console.WriteLine();
 
         Console.WriteLine("-- Types --");
@@ -50,9 +51,7 @@ internal static class Program
             "ActivateGirlConfig", "DataMgr", "WorldData", "GameConstManaged",
             "UIPlayerDataMgr", "TakeDamageInfo", "ItemDropType"
         })
-        {
             CheckType(t);
-        }
 
         Console.WriteLine();
         Console.WriteLine("-- Methods --");
@@ -62,12 +61,7 @@ internal static class Program
         CheckMethod("PlayerMgr", "ChangeCoin");
         CheckMethod("PlayerMgr", "ChangeKey");
         CheckMethod("PlayerMgr", "ChangeAncientBlood");
-        CheckMethod("Wand", "get_CurrentMP");
-        CheckMethod("Wand", "get_MaxMP");
-        CheckMethod("Wand", "get_WandCoolDown");
-        CheckMethod("Wand", "get_WandShootInterval");
         CheckMethod("UIReroll", "GetCostFinal");
-        CheckMethod("BattleData", "InitialPools");
         CheckMethod("UIPlayerDataMgr", "UpdateCoin");
         CheckMethod("UIPlayerDataMgr", "UpdateKey");
         CheckMethod("UIPlayerDataMgr", "UpdateAncientBlood");
@@ -78,94 +72,85 @@ internal static class Program
         CheckProperty("PlayerMgr", "Inst");
         CheckProperty("PlayerMgr", "PlayerPpt");
         CheckProperty("PlayerMgr", "BaData");
-        CheckProperty("Wand", "CurrentMP");
-        CheckProperty("Wand", "MaxMP");
-        CheckProperty("Wand", "WandCoolDown");
-        CheckProperty("Wand", "WandShootInterval");
+        CheckProperty("DataMgr", "selectedWorldData");
 
         Console.WriteLine();
         Console.WriteLine("-- Fields --");
         foreach (string f in new[] { "id", "unitType", "maxHP", "currentHP" })
             CheckField("UnitConfig", f);
 
-        foreach (string f in new[]
+        Console.WriteLine();
+        Console.WriteLine("-- Search: where do these live? --");
+        foreach (string name in new[]
         {
-            "coinCount", "keyCount", "poolOfSpellID", "poolOfRelic",
-            "isSpellPoolHaveCommon", "isSpellPoolHaveRare",
-            "isSpellPoolHaveEpic", "isSpellPoolHaveSpecial"
+            "coinCount", "keyCount", "ancientBloodCount",
+            "CurrentMP", "MaxMP", "WandCoolDown", "WandShootInterval",
+            "InitialPools", "poolOfSpellID", "poolOfRelic",
+            "isSpellPoolHaveCommon", "setUnlockedSets", "FindSet3",
+            "activateGirlActivatedIDs2", "canSetUpgrade", "selectedWorldData"
         })
-            CheckField("BattleData", f);
-
-        foreach (string f in new[]
-        {
-            "setUnlockedSets", "FindSet3", "FindSet4", "FindSet5", "FindSet6",
-            "FindSet7", "FindSet8", "FindSet9", "FindSet10", "FindSet12",
-            "canSetUpgrade", "activateGirlActivatedIDs2", "ancientBloodCount"
-        })
-            CheckField("WorldData", f);
-
-        foreach (string f in new[] { "list", "id", "dropType" })
-            CheckField("SpellConfig", f);
-        foreach (string f in new[] { "list", "id", "maxCount" })
-            CheckField("RelicConfig", f);
-        foreach (string f in new[] { "list", "id" })
-        {
-            CheckField("SetConfig", f);
-            CheckField("ActivateGirlConfig", f);
-        }
-
-        CheckField("GameConstManaged", "SpecialRelicList");
-        CheckField("DataMgr", "selectedWorldData");
+            Search(name);
 
         Console.WriteLine();
-        Console.WriteLine("-- Enum values --");
-        CheckField("UnitType", "Player");
-        CheckField("ItemDropType", "None");
+        Console.WriteLine("-- Members of key types (filtered) --");
+        Dump("Wand", "mp|mana|cool|interval|charge|shoot");
+        Dump("BattleData", "coin|key|pool|spell|relic|wand|bag|potion|mp|level|stage");
+        Dump("WorldData", "set|unlock|girl|blood|gallery|research|talent|npc|story");
+        Dump("DataMgr", "world|setting|battle|data");
+        Dump("UIReroll", "cost|coin|reroll|spell");
 
         Console.WriteLine();
-        if (_fails == 0)
-        {
-            Console.WriteLine("RESULT: ALL CHECKS PASSED");
-            return 0;
-        }
-
-        Console.WriteLine($"RESULT: {_fails} CHECK(S) FAILED");
-        return 1;
+        Console.WriteLine(_fails == 0 ? "RESULT: ALL CHECKS PASSED" : $"RESULT: {_fails} CHECK(S) FAILED");
+        return _fails == 0 ? 0 : 1;
     }
 
-    private static void IndexTypes()
+    private static void Index()
     {
         foreach (TypeDefinitionHandle h in _r.TypeDefinitions)
         {
             TypeDefinition td = _r.GetTypeDefinition(h);
-            string ns = _r.GetString(td.Namespace);
             string name = _r.GetString(td.Name);
-            string full = string.IsNullOrEmpty(ns) ? name : ns + "." + name;
-            Types[full] = h;
+            if (!BySimple.TryGetValue(name, out List<TypeDefinitionHandle>? list))
+                BySimple[name] = list = new List<TypeDefinitionHandle>();
+            list.Add(h);
         }
     }
 
-    private static void CheckType(string full)
+    private static string TypeName(TypeDefinitionHandle h)
     {
-        if (Types.ContainsKey(full)) Console.WriteLine("OK   type " + full);
-        else Fail("MISSING type " + full);
+        TypeDefinition td = _r.GetTypeDefinition(h);
+        string name = _r.GetString(td.Name);
+        TypeDefinitionHandle decl = td.GetDeclaringType();
+        if (!decl.IsNil) return TypeName(decl) + "/" + name;
+        string ns = _r.GetString(td.Namespace);
+        return string.IsNullOrEmpty(ns) ? name : ns + "." + name;
+    }
+
+    private static TypeDefinitionHandle? TopLevel(string simple)
+    {
+        if (!BySimple.TryGetValue(simple, out List<TypeDefinitionHandle>? list)) return null;
+        foreach (TypeDefinitionHandle h in list)
+            if (_r.GetTypeDefinition(h).GetDeclaringType().IsNil) return h;
+        return list[0];
+    }
+
+    private static void CheckType(string simple)
+    {
+        if (BySimple.ContainsKey(simple)) Console.WriteLine("OK   type " + simple);
+        else Fail("MISSING type " + simple);
     }
 
     private static void CheckMethod(string type, string method)
     {
-        if (!Types.TryGetValue(type, out TypeDefinitionHandle h))
-        {
-            Fail("MISSING type " + type + " (needed for " + method + ")");
-            return;
-        }
+        TypeDefinitionHandle? h = TopLevel(type);
+        if (h == null) { Fail("MISSING type " + type + " (needed for " + method + ")"); return; }
 
-        TypeDefinition td = _r.GetTypeDefinition(h);
+        TypeDefinition td = _r.GetTypeDefinition(h.Value);
         List<string> sigs = new();
         foreach (MethodDefinitionHandle mh in td.GetMethods())
         {
             MethodDefinition md = _r.GetMethodDefinition(mh);
-            if (_r.GetString(md.Name) == method)
-                sigs.Add(md.GetParameters().Count + " param(s)");
+            if (_r.GetString(md.Name) == method) sigs.Add(md.GetParameters().Count + " param(s)");
         }
 
         if (sigs.Count == 0) Fail("MISSING method " + type + "." + method);
@@ -174,46 +159,79 @@ internal static class Program
 
     private static void CheckProperty(string type, string property)
     {
-        if (!Types.TryGetValue(type, out TypeDefinitionHandle h))
-        {
-            Fail("MISSING type " + type + " (needed for property " + property + ")");
-            return;
-        }
+        TypeDefinitionHandle? h = TopLevel(type);
+        if (h == null) { Fail("MISSING type " + type); return; }
 
-        TypeDefinition td = _r.GetTypeDefinition(h);
+        TypeDefinition td = _r.GetTypeDefinition(h.Value);
         foreach (PropertyDefinitionHandle ph in td.GetProperties())
         {
-            PropertyDefinition pd = _r.GetPropertyDefinition(ph);
-            if (_r.GetString(pd.Name) == property)
+            if (_r.GetString(_r.GetPropertyDefinition(ph).Name) == property)
             {
                 Console.WriteLine("OK   property " + type + "." + property);
                 return;
             }
         }
-
         Fail("MISSING property " + type + "." + property);
     }
 
     private static void CheckField(string type, string field)
     {
-        if (!Types.TryGetValue(type, out TypeDefinitionHandle h))
-        {
-            Fail("MISSING type " + type + " (needed for field " + field + ")");
-            return;
-        }
+        TypeDefinitionHandle? h = TopLevel(type);
+        if (h == null) { Fail("MISSING type " + type); return; }
 
-        TypeDefinition td = _r.GetTypeDefinition(h);
+        TypeDefinition td = _r.GetTypeDefinition(h.Value);
         foreach (FieldDefinitionHandle fh in td.GetFields())
         {
-            FieldDefinition fd = _r.GetFieldDefinition(fh);
-            if (_r.GetString(fd.Name) == field)
+            if (_r.GetString(_r.GetFieldDefinition(fh).Name) == field)
             {
                 Console.WriteLine("OK   field " + type + "." + field);
                 return;
             }
         }
-
         Fail("MISSING field " + type + "." + field);
+    }
+
+    private static void Search(string name)
+    {
+        List<string> hits = new();
+        foreach (TypeDefinitionHandle h in _r.TypeDefinitions)
+        {
+            TypeDefinition td = _r.GetTypeDefinition(h);
+            string t = TypeName(h);
+            foreach (FieldDefinitionHandle fh in td.GetFields())
+                if (_r.GetString(_r.GetFieldDefinition(fh).Name) == name) hits.Add(t + " [field]");
+            foreach (PropertyDefinitionHandle ph in td.GetProperties())
+                if (_r.GetString(_r.GetPropertyDefinition(ph).Name) == name) hits.Add(t + " [property]");
+            foreach (MethodDefinitionHandle mh in td.GetMethods())
+                if (_r.GetString(_r.GetMethodDefinition(mh).Name) == name) hits.Add(t + " [method]");
+        }
+
+        Console.WriteLine("  " + name + " -> " +
+            (hits.Count == 0 ? "NOT FOUND" : string.Join(" | ", hits.Distinct())));
+    }
+
+    private static void Dump(string simple, string pattern)
+    {
+        TypeDefinitionHandle? h = TopLevel(simple);
+        if (h == null) { Console.WriteLine("  " + simple + " -> TYPE NOT FOUND"); return; }
+
+        TypeDefinition td = _r.GetTypeDefinition(h.Value);
+        Regex rx = new(pattern, RegexOptions.IgnoreCase);
+        List<string> items = new();
+
+        foreach (FieldDefinitionHandle fh in td.GetFields())
+        {
+            string n = _r.GetString(_r.GetFieldDefinition(fh).Name);
+            if (rx.IsMatch(n)) items.Add(n + ":field");
+        }
+        foreach (PropertyDefinitionHandle ph in td.GetProperties())
+        {
+            string n = _r.GetString(_r.GetPropertyDefinition(ph).Name);
+            if (rx.IsMatch(n)) items.Add(n + ":prop");
+        }
+
+        Console.WriteLine("  " + simple + " -> " +
+            (items.Count == 0 ? "(no match)" : string.Join(", ", items)));
     }
 
     private static void Fail(string message)
