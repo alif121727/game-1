@@ -4,6 +4,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+if (-not (Test-Path (Join-Path $GameDir "BepInEx\core\BepInEx.dll"))) {
+    Write-Warning "BepInEx 5 belum terpasang di '$GameDir'."
+    Write-Warning "Jalankan dulu: .\install-bepinex.ps1 -GameDir `"$GameDir`""
+}
+
 $proj = Join-Path $PSScriptRoot "mod\MagicraftModMenu.csproj"
 Write-Host "Building with GameDir = $GameDir"
 dotnet build $proj -c Release -p:GameDir="$GameDir"

@@ -1,6 +1,8 @@
 # Build output
 mod/bin/
 mod/obj/
+tools/**/bin/
+tools/**/obj/
 
 # Local game files (never commit the game)
 Magicraft_Data/

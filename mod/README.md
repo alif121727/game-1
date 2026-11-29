@@ -2,6 +2,10 @@
 
 Mod menu untuk **Magicraft v1.2.36** (Unity + Mono). Tombol **F1** membuka/menutup menu.
 
+> **Penting (redistribusi):** repo ini **tidak** berisi file game. Jangan commit
+> `Magicraft_Data/`, `BepInEx/`, atau DLL game apa pun. Build dilakukan lokal
+> dengan merujuk DLL game di komputer Anda (`.gitignore` sudah mengecualikannya).
+
 ## Fitur
 | Toggle | Efek | Implementasi |
 |---|---|---|
@@ -14,12 +18,40 @@ Mod menu untuk **Magicraft v1.2.36** (Unity + Mono). Tombol **F1** membuka/menut
 | Unlock All Characters | Semua set (karakter) + activate-girl terbuka | Mengisi `WorldData.setUnlockedSets`, `FindSet3..12`, `activateGirlActivatedIDs2` |
 
 ## Prasyarat
-1. **BepInEx 5.4.21+** terpasang di folder game (`BepInEx/core/BepInEx.dll` ada).
+1. **BepInEx 5.4.21+** terpasang di folder game.
 2. **.NET SDK 8** (untuk build): https://dotnet.microsoft.com/download
+
+### Cek BepInEx sudah terpasang
+```powershell
+$GameDir = "D:\game\Magicraft.v1.2.36\Magicraft.v1.2.36\Magicraft"
+Test-Path "$GameDir\BepInEx\core\BepInEx.dll"
+```
+`True` = sudah terpasang. Tanda lain: ada `winhttp.dll`, `doorstop_config.ini`, dan `BepInEx\LogOutput.log`.
+
+### Pasang BepInEx (kalau belum)
+**Otomatis** (unduh rilis resmi, verifikasi SHA-256, lalu ekstrak):
+```powershell
+.\install-bepinex.ps1 -GameDir "D:\game\Magicraft.v1.2.36\Magicraft.v1.2.36\Magicraft"
+```
+
+**Manual:**
+1. Unduh **BepInEx_win_x64_5.4.23.2.zip** dari rilis resmi:
+   https://github.com/BepInEx/BepInEx/releases
+2. Ekstrak isinya ke folder game (samping `Magicraft.exe`).
+3. Jalankan game sekali, lalu tutup — folder `BepInEx\` akan dibuat.
+
+## Verifikasi API DLL v1.2.36 (tanpa upload)
+Alat `tools/ApiCheck` membaca `Assembly-CSharp.dll` **secara lokal** dan memastikan
+semua tipe/method/field yang dipakai plugin masih ada.
+
+```powershell
+.\verify.ps1 -GameDir "D:\game\Magicraft.v1.2.36\Magicraft.v1.2.36\Magicraft"
+```
+Keluaran berakhir dengan `RESULT: ALL CHECKS PASSED` (kode 0) atau daftar `FAIL`.
+Kalau ada `FAIL`, tempel keluarannya — nanti source plugin disesuaikan.
 
 ## Build & pasang (Windows)
 ```powershell
-# dari root repo ini
 .\build.ps1 -GameDir "D:\game\Magicraft.v1.2.36\Magicraft.v1.2.36\Magicraft"
 ```
 Script akan build lalu menyalin `MagicraftModMenu.dll` ke `<GameDir>\BepInEx\Plugins\`.
@@ -32,13 +64,17 @@ copy .\mod\bin\Release\netstandard2.1\MagicraftModMenu.dll "D:\...\Magicraft\Bep
 
 ## Build di Linux/macOS (lintas compile)
 ```bash
-./build.sh "/path/ke/Magicraft"
+./verify.sh "/path/ke/Magicraft"
+./build.sh  "/path/ke/Magicraft"
 ```
 
+## Uji fitur
+1. Masuk ke run (in-game), tekan **F1**.
+2. Aktifkan satu per satu; cek `BepInEx\LogOutput.log` untuk baris `[ModMenu] patched ...`.
+3. Bila sebuah fitur tidak berefek, log akan menampilkan `[ModMenu] target not found: ...`
+   (berarti nama method beda di v1.2.36 — kirim log-nya).
+
 ## Catatan
-- Kode ditulis terhadap API hasil dekompilasi. Jika ada method yang tidak ada di v1.2.36,
-  plugin tetap memuat dan hanya menulis peringatan `target not found` di `BepInEx/LogOutput.log`;
-  fitur tersebut otomatis nonaktif.
-- Semua perubahan hanya di memori saat bermain (tidak mengubah file save), kecuali Anda
-  memilih untuk save setelah unlock karakter.
-- Pakai di game single-player. Tidak untuk multiplayer/online.
+- Perubahan hanya di memori saat bermain (tidak mengubah file save), kecuali Anda
+  menyimpan setelah unlock karakter.
+- Hanya untuk game single-player. Jangan dipakai di multiplayer/online.
